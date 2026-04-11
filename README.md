@@ -196,6 +196,21 @@ terraform state rm helm_release.aws_lb_controller
 terraform destroy
 ```
 
+## Known Issues / TODO
+
+The following best practice improvements are planned:
+
+1. **Remote state backend** — State is currently stored locally. Plan to add S3 + DynamoDB backend for team collaboration and state locking.
+2. **RDS deletion protection** — Currently `deletion_protection = false` and `skip_final_snapshot = true` for dev convenience. Must be flipped for production.
+3. **Terraform version constraint** — No `required_version` set. Will add `>= 1.5.0`.
+4. **Single NAT gateway** — Single point of failure. Consider one NAT gateway per AZ for production HA.
+5. **EKS public endpoint unrestricted** — `endpoint_public_access = true` without CIDR restrictions. Plan to add `public_access_cidrs` to limit API access.
+6. **No EKS control plane logging** — `api`, `audit`, `authenticator` logs not enabled. Will add `enabled_cluster_log_types`.
+7. **EKS add-on versions not pinned** — `vpc-cni`, `coredns`, `kube-proxy` use AWS defaults. Will pin specific versions for reproducibility.
+8. **`:latest` image tags** — `hakeemraj/kenyaemr-backend:latest` and frontend use mutable tags. Plan to pin to specific versions/digests.
+9. **Secrets Manager recovery window** — Destroyed secrets have a 7-day recovery window blocking name reuse. Consider `recovery_window_in_days = 0` for dev.
+10. **`.gitignore` for Terraform** — `.tfstate` and `.terraform/` should be excluded from version control.
+
 ## Reference
 
 - [OpenMRS Kubernetes Deployment Guide](https://openmrs.atlassian.net/wiki/spaces/docs/pages/189464758/Kubernetes)

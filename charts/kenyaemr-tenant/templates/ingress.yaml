@@ -11,6 +11,7 @@ metadata:
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
     alb.ingress.kubernetes.io/healthcheck-path: /openmrs
     alb.ingress.kubernetes.io/group.name: {{ .Values.tenant.name }}
+    alb.ingress.kubernetes.io/inbound-cidrs: {{ .Values.ingress.allowedCidrs | quote }}
 spec:
   ingressClassName: alb
   rules:
