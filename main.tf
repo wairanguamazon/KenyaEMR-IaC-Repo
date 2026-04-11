@@ -1,4 +1,6 @@
 terraform {
+  required_version = ">= 1.5.0"
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -20,11 +22,28 @@ terraform {
       source  = "hashicorp/tls"
       version = "~> 4.0"
     }
+    mysql = {
+      source  = "petoju/mysql"
+      version = "~> 3.0"
+    }
   }
 }
 
 provider "aws" {
   region = var.aws_region
+}
+
+# --- Retrieve RDS master password from Secrets Manager ---
+
+data "aws_secretsmanager_secret_version" "rds_master" {
+  secret_id  = module.rds.rds_master_secret_arn
+  depends_on = [module.rds]
+}
+
+provider "mysql" {
+  endpoint = module.rds.rds_endpoint
+  username = "admin"
+  password = jsondecode(data.aws_secretsmanager_secret_version.rds_master.secret_string)["password"]
 }
 
 provider "kubernetes" {
@@ -33,7 +52,7 @@ provider "kubernetes" {
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name]
+    args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.aws_region]
   }
 }
 
@@ -44,7 +63,7 @@ provider "helm" {
     exec {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name]
+      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", var.aws_region]
     }
   }
 }
@@ -149,6 +168,52 @@ module "kayole_secrets" {
 
 # --- Tenant deployments ---
 
+# --- Tenant databases and users (automated via MySQL provider) ---
+
+resource "mysql_database" "mbagathi" {
+  name                  = "openmrs_mbagathicrh"
+  default_character_set = "utf8mb4"
+  default_collation     = "utf8mb4_unicode_ci"
+  depends_on            = [module.rds]
+}
+
+resource "mysql_user" "mbagathi" {
+  user               = "mbagathi_user"
+  host               = "%"
+  plaintext_password  = module.mbagathi_secrets.db_password
+  depends_on         = [module.rds]
+}
+
+resource "mysql_grant" "mbagathi" {
+  user       = mysql_user.mbagathi.user
+  host       = mysql_user.mbagathi.host
+  database   = mysql_database.mbagathi.name
+  privileges = ["ALL"]
+}
+
+resource "mysql_database" "kayole" {
+  name                  = "openmrs_kayolesch"
+  default_character_set = "utf8mb4"
+  default_collation     = "utf8mb4_unicode_ci"
+  depends_on            = [module.rds]
+}
+
+resource "mysql_user" "kayole" {
+  user               = "kayole_user"
+  host               = "%"
+  plaintext_password  = module.kayole_secrets.db_password
+  depends_on         = [module.rds]
+}
+
+resource "mysql_grant" "kayole" {
+  user       = mysql_user.kayole.user
+  host       = mysql_user.kayole.host
+  database   = mysql_database.kayole.name
+  privileges = ["ALL"]
+}
+
+# --- Tenant Helm releases ---
+
 module "mbagathiemr" {
   source     = "./modules/kenyaemr-tenant"
   chart_path = "${path.module}/charts/kenyaemr-tenant"
@@ -161,7 +226,7 @@ module "mbagathiemr" {
   backend_image  = "hakeemraj/kenyaemr-backend:latest"
   frontend_image = "hakeemraj/kenyaemr-frontend:latest"
 
-  depends_on = [module.eks]
+  depends_on = [module.eks, mysql_grant.mbagathi]
 }
 
 module "kayoleemr" {
@@ -176,7 +241,7 @@ module "kayoleemr" {
   backend_image  = "hakeemraj/kenyaemr-backend:latest"
   frontend_image = "hakeemraj/kenyaemr-frontend:latest"
 
-  depends_on = [module.eks]
+  depends_on = [module.eks, mysql_grant.kayole]
 }
 
 # Add more tenants here...

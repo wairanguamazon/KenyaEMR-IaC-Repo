@@ -11,6 +11,7 @@ secrets.auto.tfvars
 crash.log
 override.tf
 override.tf.json
+*.pem
 
 # OS
 .DS_Store

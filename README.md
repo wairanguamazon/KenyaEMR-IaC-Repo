@@ -167,6 +167,46 @@ node_max_size       = 4
 db_instance_class   = "db.t3.medium"
 ```
 
+## Post-Deploy: RDS Database Setup
+
+After `terraform apply`, the RDS instance is empty. You need to create the tenant databases and users manually. The original codebase handled this via an init SQL mounted into the MySQL pod, but with RDS this is a one-time manual step.
+
+1. Get the RDS endpoint:
+   ```bash
+   terraform output -module=rds rds_address
+   ```
+
+2. Get the master password from Secrets Manager:
+   ```bash
+   aws secretsmanager get-secret-value \
+     --secret-id $(terraform output -module=rds rds_master_secret_arn) \
+     --region eu-west-3 \
+     --query 'SecretString' --output text
+   ```
+
+3. Get tenant passwords from Secrets Manager:
+   ```bash
+   aws secretsmanager get-secret-value --secret-id kenyaemr/mbagathicrh/db-credentials --region eu-west-3 --query 'SecretString' --output text
+   aws secretsmanager get-secret-value --secret-id kenyaemr/kayolesch/db-credentials --region eu-west-3 --query 'SecretString' --output text
+   ```
+
+4. Connect to RDS and create the schemas/users:
+   ```bash
+   mysql -h <rds-endpoint> -u admin -p -e "
+   CREATE DATABASE IF NOT EXISTS openmrs_kayolesch CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE IF NOT EXISTS openmrs_mbagathicrh CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER IF NOT EXISTS 'kayole_user'@'%' IDENTIFIED BY '<kayole-password-from-secrets-manager>';
+   CREATE USER IF NOT EXISTS 'mbagathi_user'@'%' IDENTIFIED BY '<mbagathi-password-from-secrets-manager>';
+   GRANT ALL PRIVILEGES ON openmrs_kayolesch.* TO 'kayole_user'@'%';
+   GRANT ALL PRIVILEGES ON openmrs_mbagathicrh.* TO 'mbagathi_user'@'%';
+   FLUSH PRIVILEGES;
+   "
+   ```
+
+Note: RDS is in private subnets. To connect, either use an EC2 bastion host in the VPC or set up an SSM Session Manager port forward.
+
+**Future improvement:** The manual user creation step can be automated using the `petoju/mysql` Terraform provider, which would create the database users programmatically with the exact password from Secrets Manager — avoiding shell escaping issues entirely. This is tracked in the Known Issues / TODO section.
+
 ## Adding a New Tenant
 
 1. Add a `tenant-secrets` module block in `main.tf`
@@ -210,6 +250,7 @@ The following best practice improvements are planned:
 8. **`:latest` image tags** — `hakeemraj/kenyaemr-backend:latest` and frontend use mutable tags. Plan to pin to specific versions/digests.
 9. **Secrets Manager recovery window** — Destroyed secrets have a 7-day recovery window blocking name reuse. Consider `recovery_window_in_days = 0` for dev.
 10. **`.gitignore` for Terraform** — `.tfstate` and `.terraform/` should be excluded from version control.
+11. **Automate RDS user creation** — Replace the manual post-deploy SQL step with the `petoju/mysql` Terraform provider to create tenant database users and schemas programmatically, using passwords directly from Secrets Manager.
 
 ## Reference
 

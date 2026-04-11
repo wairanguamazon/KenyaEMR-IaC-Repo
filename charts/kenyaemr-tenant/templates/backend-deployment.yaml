@@ -60,7 +60,7 @@ spec:
             - name: OMRS_CONFIG_AUTO_UPDATE_DATABASE
               value: "true"
             - name: OMRS_CONFIG_CREATE_TABLES
-              value: "false"
+              value: "true"
       volumes:
         - name: runtime-config
           configMap:
