@@ -218,30 +218,34 @@ module "mbagathiemr" {
   source     = "./modules/kenyaemr-tenant"
   chart_path = "${path.module}/charts/kenyaemr-tenant"
 
-  tenant_name    = "mbagathicrh"
-  db_schema      = "openmrs_mbagathicrh"
-  db_host        = module.rds.rds_address
-  db_user        = "mbagathi_user"
-  db_password    = module.mbagathi_secrets.db_password
-  backend_image  = "hakeemraj/kenyaemr-backend:latest"
-  frontend_image = "hakeemraj/kenyaemr-frontend:latest"
+  tenant_name          = "mbagathicrh"
+  db_schema            = "openmrs_mbagathicrh"
+  db_host              = module.rds.rds_address
+  db_user              = "mbagathi_user"
+  db_password          = module.mbagathi_secrets.db_password
+  secret_name          = module.mbagathi_secrets.secret_name
+  secrets_csi_role_arn = module.eks.secrets_csi_role_arn
+  backend_image        = "hakeemraj/kenyaemr-backend:latest"
+  frontend_image       = "hakeemraj/kenyaemr-frontend:latest"
 
-  depends_on = [module.eks, mysql_grant.mbagathi]
+  depends_on = [module.eks, mysql_grant.mbagathi, helm_release.aws_lb_controller]
 }
 
 module "kayoleemr" {
   source     = "./modules/kenyaemr-tenant"
   chart_path = "${path.module}/charts/kenyaemr-tenant"
 
-  tenant_name    = "kayolesch"
-  db_schema      = "openmrs_kayolesch"
-  db_host        = module.rds.rds_address
-  db_user        = "kayole_user"
-  db_password    = module.kayole_secrets.db_password
-  backend_image  = "hakeemraj/kenyaemr-backend:latest"
-  frontend_image = "hakeemraj/kenyaemr-frontend:latest"
+  tenant_name          = "kayolesch"
+  db_schema            = "openmrs_kayolesch"
+  db_host              = module.rds.rds_address
+  db_user              = "kayole_user"
+  db_password          = module.kayole_secrets.db_password
+  secret_name          = module.kayole_secrets.secret_name
+  secrets_csi_role_arn = module.eks.secrets_csi_role_arn
+  backend_image        = "hakeemraj/kenyaemr-backend:latest"
+  frontend_image       = "hakeemraj/kenyaemr-frontend:latest"
 
-  depends_on = [module.eks, mysql_grant.kayole]
+  depends_on = [module.eks, mysql_grant.kayole, helm_release.aws_lb_controller]
 }
 
 # Add more tenants here...

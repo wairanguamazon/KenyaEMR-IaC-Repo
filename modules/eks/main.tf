@@ -42,6 +42,8 @@ resource "aws_eks_cluster" "this" {
     endpoint_public_access  = true
   }
 
+  enabled_cluster_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
+
   depends_on = [
     aws_iam_role_policy_attachment.cluster_policy,
     aws_iam_role_policy_attachment.cluster_vpc_controller,
@@ -106,6 +108,9 @@ resource "aws_eks_node_group" "linux" {
     max_unavailable = 1
   }
 
+  # Force node group to be destroyed after add-ons that run pods on it
+  force_update_version = true
+
   depends_on = [
     aws_iam_role_policy_attachment.node_worker,
     aws_iam_role_policy_attachment.node_cni,
@@ -117,7 +122,7 @@ resource "aws_eks_node_group" "linux" {
   }
 }
 
-# --- EKS Add-ons ---
+# --- EKS Add-ons (depend on node group, destroyed before it) ---
 
 resource "aws_eks_addon" "vpc_cni" {
   cluster_name = aws_eks_cluster.this.name
@@ -142,6 +147,26 @@ resource "aws_eks_addon" "coredns" {
 resource "aws_eks_addon" "kube_proxy" {
   cluster_name = aws_eks_cluster.this.name
   addon_name   = "kube-proxy"
+
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  depends_on = [aws_eks_node_group.linux]
+}
+
+resource "aws_eks_addon" "secrets_store_csi" {
+  cluster_name = aws_eks_cluster.this.name
+  addon_name   = "aws-secrets-store-csi-driver-provider-aws"
+
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  depends_on = [aws_eks_node_group.linux]
+}
+
+resource "aws_eks_addon" "csi_secrets_store" {
+  cluster_name = aws_eks_cluster.this.name
+  addon_name   = "secrets-store-csi-driver"
 
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"
@@ -195,6 +220,52 @@ resource "aws_iam_policy" "lb_controller" {
 resource "aws_iam_role_policy_attachment" "lb_controller" {
   role       = aws_iam_role.lb_controller.name
   policy_arn = aws_iam_policy.lb_controller.arn
+}
+
+# --- IRSA role for Secrets Store CSI (backend pods) ---
+
+resource "aws_iam_role" "secrets_csi" {
+  name = "${var.cluster_name}-secrets-csi"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Federated = aws_iam_openid_connect_provider.cluster.arn
+      }
+      Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringLike = {
+          "${replace(aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")}:sub" = "system:serviceaccount:kenyaemr-tenant-*:kenyaemr-backend-sa"
+          "${replace(aws_eks_cluster.this.identity[0].oidc[0].issuer, "https://", "")}:aud" = "sts.amazonaws.com"
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_policy" "secrets_csi" {
+  name = "${var.cluster_name}-SecretsCSIPolicy"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue",
+          "secretsmanager:DescribeSecret"
+        ]
+        Resource = "arn:aws:secretsmanager:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:secret:kenyaemr/*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "secrets_csi" {
+  role       = aws_iam_role.secrets_csi.name
+  policy_arn = aws_iam_policy.secrets_csi.arn
 }
 
 # --- Access Entries ---

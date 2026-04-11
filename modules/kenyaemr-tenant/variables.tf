@@ -40,3 +40,13 @@ variable "frontend_image" {
   type        = string
   default     = "hakeemraj/kenyaemr-frontend:latest"
 }
+
+variable "secret_name" {
+  description = "Secrets Manager secret name for the tenant DB credentials"
+  type        = string
+}
+
+variable "secrets_csi_role_arn" {
+  description = "IAM role ARN for the Secrets Store CSI driver"
+  type        = string
+}

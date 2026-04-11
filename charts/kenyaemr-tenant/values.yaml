@@ -6,6 +6,8 @@ tenant:
   dbSchema: ""
   dbUser: ""
   dbPassword: ""
+  secretName: ""
+  secretsCsiRoleArn: ""
 
 ingress:
   enabled: true

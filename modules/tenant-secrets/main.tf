@@ -5,8 +5,9 @@ resource "random_password" "db_password" {
 }
 
 resource "aws_secretsmanager_secret" "tenant_db" {
-  name        = "kenyaemr/${var.tenant_name}/db-credentials"
-  description = "Database credentials for KenyaEMR tenant: ${var.tenant_name}"
+  name                    = "kenyaemr/${var.tenant_name}/db-credentials"
+  description             = "Database credentials for KenyaEMR tenant: ${var.tenant_name}"
+  recovery_window_in_days = 7
 }
 
 resource "aws_secretsmanager_secret_version" "tenant_db" {

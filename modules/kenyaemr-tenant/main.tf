@@ -55,4 +55,14 @@ resource "helm_release" "kenyaemr" {
     name  = "ingress.host"
     value = "${var.tenant_name}.local"
   }
+
+  set {
+    name  = "tenant.secretName"
+    value = var.secret_name
+  }
+
+  set {
+    name  = "tenant.secretsCsiRoleArn"
+    value = var.secrets_csi_role_arn
+  }
 }

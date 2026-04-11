@@ -242,15 +242,15 @@ The following best practice improvements are planned:
 
 1. **Remote state backend** — State is currently stored locally. Plan to add S3 + DynamoDB backend for team collaboration and state locking.
 2. **RDS deletion protection** — Currently `deletion_protection = false` and `skip_final_snapshot = true` for dev convenience. Must be flipped for production.
-3. **Terraform version constraint** — No `required_version` set. Will add `>= 1.5.0`.
-4. **Single NAT gateway** — Single point of failure. Consider one NAT gateway per AZ for production HA.
+3. ~~**Terraform version constraint**~~ — ✅ Done. `required_version = ">= 1.5.0"` added.
+4. ~~**Single NAT gateway**~~ — ✅ Done. One NAT gateway per AZ for production HA.
 5. **EKS public endpoint unrestricted** — `endpoint_public_access = true` without CIDR restrictions. Plan to add `public_access_cidrs` to limit API access.
-6. **No EKS control plane logging** — `api`, `audit`, `authenticator` logs not enabled. Will add `enabled_cluster_log_types`.
+6. ~~**No EKS control plane logging**~~ — ✅ Done. All five log types enabled (`api`, `audit`, `authenticator`, `controllerManager`, `scheduler`).
 7. **EKS add-on versions not pinned** — `vpc-cni`, `coredns`, `kube-proxy` use AWS defaults. Will pin specific versions for reproducibility.
 8. **`:latest` image tags** — `hakeemraj/kenyaemr-backend:latest` and frontend use mutable tags. Plan to pin to specific versions/digests.
-9. **Secrets Manager recovery window** — Destroyed secrets have a 7-day recovery window blocking name reuse. Consider `recovery_window_in_days = 0` for dev.
-10. **`.gitignore` for Terraform** — `.tfstate` and `.terraform/` should be excluded from version control.
-11. **Automate RDS user creation** — Replace the manual post-deploy SQL step with the `petoju/mysql` Terraform provider to create tenant database users and schemas programmatically, using passwords directly from Secrets Manager.
+9. ~~**Secrets Manager recovery window**~~ — ✅ Done. `recovery_window_in_days = 7` set explicitly.
+10. ~~**`.gitignore` for Terraform**~~ — ✅ Done. `.tfstate`, `.terraform/`, and `*.pem` excluded.
+11. ~~**Automate RDS user creation**~~ — ✅ Done. `petoju/mysql` provider creates tenant databases, users, and grants automatically.
 
 ## Reference
 

@@ -14,6 +14,7 @@ spec:
       labels:
         app: {{ .Values.tenant.name }}-backend
     spec:
+      serviceAccountName: kenyaemr-backend-sa
       containers:
         - name: backend
           image: {{ .Values.tenant.backendImage }}
@@ -46,15 +47,30 @@ spec:
             - name: runtime-config
               mountPath: /openmrs/openmrs-runtime.properties
               subPath: runtime.properties
+            - name: db-secrets
+              mountPath: /mnt/secrets-store
+              readOnly: true
           env:
             - name: OMRS_CONFIG_CONNECTION_SERVER
-              value: {{ .Values.tenant.dbHost }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenant.name }}-db-secret
+                  key: host
             - name: OMRS_CONFIG_CONNECTION_DATABASE
-              value: {{ .Values.tenant.dbSchema }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenant.name }}-db-secret
+                  key: dbname
             - name: OMRS_CONFIG_CONNECTION_USERNAME
-              value: {{ .Values.tenant.dbUser }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenant.name }}-db-secret
+                  key: username
             - name: OMRS_CONFIG_CONNECTION_PASSWORD
-              value: {{ .Values.tenant.dbPassword }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenant.name }}-db-secret
+                  key: password
             - name: OMRS_CONFIG_MODULE_WEB_ADMIN
               value: "true"
             - name: OMRS_CONFIG_AUTO_UPDATE_DATABASE
@@ -65,3 +81,9 @@ spec:
         - name: runtime-config
           configMap:
             name: {{ .Values.tenant.name }}-runtime-config
+        - name: db-secrets
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ .Values.tenant.name }}-db-secrets

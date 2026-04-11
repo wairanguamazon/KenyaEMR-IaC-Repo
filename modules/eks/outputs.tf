@@ -28,6 +28,11 @@ output "lb_controller_role_arn" {
   value       = aws_iam_role.lb_controller.arn
 }
 
+output "secrets_csi_role_arn" {
+  description = "IAM role ARN for the Secrets Store CSI driver (backend pods)"
+  value       = aws_iam_role.secrets_csi.arn
+}
+
 output "oidc_provider_arn" {
   description = "ARN of the OIDC provider for IRSA"
   value       = aws_iam_openid_connect_provider.cluster.arn
