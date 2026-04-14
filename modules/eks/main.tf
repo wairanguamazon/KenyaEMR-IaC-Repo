@@ -88,6 +88,8 @@ resource "aws_iam_role_policy_attachment" "node_ecr" {
 
 # --- Managed Node Group (Amazon Linux) ---
 
+# --- Managed Node Group (Amazon Linux) ---
+
 resource "aws_eks_node_group" "linux" {
   cluster_name    = aws_eks_cluster.this.name
   node_group_name = "${var.cluster_name}-linux-nodes"
@@ -108,7 +110,6 @@ resource "aws_eks_node_group" "linux" {
     max_unavailable = 1
   }
 
-  # Force node group to be destroyed after add-ons that run pods on it
   force_update_version = true
 
   depends_on = [
@@ -120,58 +121,6 @@ resource "aws_eks_node_group" "linux" {
   tags = {
     Project = "KenyaEMR"
   }
-}
-
-# --- EKS Add-ons (depend on node group, destroyed before it) ---
-
-resource "aws_eks_addon" "vpc_cni" {
-  cluster_name = aws_eks_cluster.this.name
-  addon_name   = "vpc-cni"
-
-  resolve_conflicts_on_create = "OVERWRITE"
-  resolve_conflicts_on_update = "OVERWRITE"
-
-  depends_on = [aws_eks_node_group.linux]
-}
-
-resource "aws_eks_addon" "coredns" {
-  cluster_name = aws_eks_cluster.this.name
-  addon_name   = "coredns"
-
-  resolve_conflicts_on_create = "OVERWRITE"
-  resolve_conflicts_on_update = "OVERWRITE"
-
-  depends_on = [aws_eks_node_group.linux]
-}
-
-resource "aws_eks_addon" "kube_proxy" {
-  cluster_name = aws_eks_cluster.this.name
-  addon_name   = "kube-proxy"
-
-  resolve_conflicts_on_create = "OVERWRITE"
-  resolve_conflicts_on_update = "OVERWRITE"
-
-  depends_on = [aws_eks_node_group.linux]
-}
-
-resource "aws_eks_addon" "secrets_store_csi" {
-  cluster_name = aws_eks_cluster.this.name
-  addon_name   = "aws-secrets-store-csi-driver-provider-aws"
-
-  resolve_conflicts_on_create = "OVERWRITE"
-  resolve_conflicts_on_update = "OVERWRITE"
-
-  depends_on = [aws_eks_node_group.linux]
-}
-
-resource "aws_eks_addon" "csi_secrets_store" {
-  cluster_name = aws_eks_cluster.this.name
-  addon_name   = "secrets-store-csi-driver"
-
-  resolve_conflicts_on_create = "OVERWRITE"
-  resolve_conflicts_on_update = "OVERWRITE"
-
-  depends_on = [aws_eks_node_group.linux]
 }
 
 # --- AWS Load Balancer Controller ---

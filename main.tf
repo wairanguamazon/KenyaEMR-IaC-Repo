@@ -22,28 +22,11 @@ terraform {
       source  = "hashicorp/tls"
       version = "~> 4.0"
     }
-    mysql = {
-      source  = "petoju/mysql"
-      version = "~> 3.0"
-    }
   }
 }
 
 provider "aws" {
   region = var.aws_region
-}
-
-# --- Retrieve RDS master password from Secrets Manager ---
-
-data "aws_secretsmanager_secret_version" "rds_master" {
-  secret_id  = module.rds.rds_master_secret_arn
-  depends_on = [module.rds]
-}
-
-provider "mysql" {
-  endpoint = module.rds.rds_endpoint
-  username = "admin"
-  password = jsondecode(data.aws_secretsmanager_secret_version.rds_master.secret_string)["password"]
 }
 
 provider "kubernetes" {
@@ -135,6 +118,49 @@ resource "helm_release" "aws_lb_controller" {
   depends_on = [module.eks]
 }
 
+# --- Secrets Store CSI Driver (Helm) ---
+
+resource "helm_release" "secrets_store_csi" {
+  name       = "secrets-store-csi-driver"
+  namespace  = "kube-system"
+  repository = "https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts"
+  chart      = "secrets-store-csi-driver"
+  version    = "1.4.7"
+
+  set {
+    name  = "syncSecret.enabled"
+    value = "true"
+  }
+
+  set {
+    name  = "enableSecretRotation"
+    value = "true"
+  }
+
+  # Configure tokenRequests so the CSI driver passes SA tokens to the AWS provider (required for IRSA)
+  set {
+    name  = "tokenRequests[0].audience"
+    value = "sts.amazonaws.com"
+  }
+
+  depends_on = [module.eks]
+}
+
+resource "helm_release" "secrets_store_csi_aws" {
+  name       = "secrets-store-csi-driver-provider-aws"
+  namespace  = "kube-system"
+  repository = "https://aws.github.io/secrets-store-csi-driver-provider-aws"
+  chart      = "secrets-store-csi-driver-provider-aws"
+
+  # Disable the bundled CSI driver subchart — we install it separately above
+  set {
+    name  = "secrets-store-csi-driver.install"
+    value = "false"
+  }
+
+  depends_on = [helm_release.secrets_store_csi]
+}
+
 # --- RDS (replaces in-cluster MySQL) ---
 
 module "rds" {
@@ -166,52 +192,6 @@ module "kayole_secrets" {
   rotation_lambda_arn = var.rotation_lambda_arn
 }
 
-# --- Tenant deployments ---
-
-# --- Tenant databases and users (automated via MySQL provider) ---
-
-resource "mysql_database" "mbagathi" {
-  name                  = "openmrs_mbagathicrh"
-  default_character_set = "utf8mb4"
-  default_collation     = "utf8mb4_unicode_ci"
-  depends_on            = [module.rds]
-}
-
-resource "mysql_user" "mbagathi" {
-  user               = "mbagathi_user"
-  host               = "%"
-  plaintext_password  = module.mbagathi_secrets.db_password
-  depends_on         = [module.rds]
-}
-
-resource "mysql_grant" "mbagathi" {
-  user       = mysql_user.mbagathi.user
-  host       = mysql_user.mbagathi.host
-  database   = mysql_database.mbagathi.name
-  privileges = ["ALL"]
-}
-
-resource "mysql_database" "kayole" {
-  name                  = "openmrs_kayolesch"
-  default_character_set = "utf8mb4"
-  default_collation     = "utf8mb4_unicode_ci"
-  depends_on            = [module.rds]
-}
-
-resource "mysql_user" "kayole" {
-  user               = "kayole_user"
-  host               = "%"
-  plaintext_password  = module.kayole_secrets.db_password
-  depends_on         = [module.rds]
-}
-
-resource "mysql_grant" "kayole" {
-  user       = mysql_user.kayole.user
-  host       = mysql_user.kayole.host
-  database   = mysql_database.kayole.name
-  privileges = ["ALL"]
-}
-
 # --- Tenant Helm releases ---
 
 module "mbagathiemr" {
@@ -228,7 +208,7 @@ module "mbagathiemr" {
   backend_image        = "hakeemraj/kenyaemr-backend:latest"
   frontend_image       = "hakeemraj/kenyaemr-frontend:latest"
 
-  depends_on = [module.eks, mysql_grant.mbagathi, helm_release.aws_lb_controller]
+  depends_on = [module.eks, helm_release.aws_lb_controller]
 }
 
 module "kayoleemr" {
@@ -245,7 +225,7 @@ module "kayoleemr" {
   backend_image        = "hakeemraj/kenyaemr-backend:latest"
   frontend_image       = "hakeemraj/kenyaemr-frontend:latest"
 
-  depends_on = [module.eks, mysql_grant.kayole, helm_release.aws_lb_controller]
+  depends_on = [module.eks, helm_release.aws_lb_controller]
 }
 
 # Add more tenants here...

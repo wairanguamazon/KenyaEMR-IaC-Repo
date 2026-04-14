@@ -14,7 +14,7 @@ output "cluster_certificate_authority" {
 }
 
 output "node_security_group_id" {
-  description = "Security group ID of the EKS node group"
+  description = "EKS cluster security group ID (shared by control plane and nodes)"
   value       = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
 }
 

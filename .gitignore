@@ -6,12 +6,18 @@ terraform.tfvars
 *.tfplan
 .terraform.lock.hcl
 
+# Keep phase tfvars (they contain non-sensitive defaults)
+!phases/*/terraform.tfvars
+
 # Sensitive
 secrets.auto.tfvars
 crash.log
 override.tf
 override.tf.json
 *.pem
+
+# Scripts
+cleanup-orphans.sh
 
 # OS
 .DS_Store
